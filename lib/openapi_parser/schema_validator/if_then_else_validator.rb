@@ -12,9 +12,10 @@ class OpenAPIParser::SchemaValidator
       if if_error
         return [value, nil] unless schema.else_schema
 
-        return validatable.validate_schema(value, schema.else_schema)
+        return validatable.validate_in_place(value, schema.else_schema)
       end
 
+      validatable.merge_evaluated(validatable.last_evaluated)
       if_value = validatable.adopt(value, if_value)
 
       # `then` sees the value coerced by `if`. A coerced value of another class,
@@ -22,7 +23,7 @@ class OpenAPIParser::SchemaValidator
       then_value = OpenAPIParser::SchemaValidator.json_value?(if_value) ? if_value : value
       return [then_value, nil] unless schema.then_schema
 
-      validatable.validate_schema(then_value, schema.then_schema)
+      validatable.validate_in_place(then_value, schema.then_schema)
     end
   end
 end

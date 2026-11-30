@@ -32,17 +32,21 @@ class OpenAPIParser::SchemaValidator
       property_names_error = check_property_names(value, schema)
       return [nil, property_names_error] if property_names_error
 
+      evaluated = validatable&.evaluated
       coerced_values = {} if @coerce_value
       value.each do |name, v|
         property_schemas = property_schemas(name, properties, pattern_properties)
         coerced, err = if property_schemas
                          remaining_keys.delete(name)
+                         evaluated&.add_property(name)
                          validate_property(v, property_schemas)
                        # TODO: better handling for parent_all_of with additional_properties
                        elsif !parent_all_of && additional_properties.is_a?(OpenAPIParser::Schemas::Schema)
                          remaining_keys.delete(name)
+                         evaluated&.add_property(name)
                          validatable.validate_schema(v, additional_properties)
                        else
+                         evaluated&.add_property(name) if explicit_additional_properties_true?(schema)
                          [v, nil]
                        end
 
@@ -76,6 +80,13 @@ class OpenAPIParser::SchemaValidator
     end
 
     private
+
+
+    # `additionalProperties: true` evaluates every other property. Without
+    # `additionalProperties`, the other properties stay unevaluated.
+    def explicit_additional_properties_true?(schema)
+      schema.raw_schema.is_a?(Hash) && schema.raw_schema['additionalProperties'] == true
+    end
 
     # Property names are always strings, so they are checked without coercion.
     # A name like "5" does not become 5 for `propertyNames: { type: integer }`.
@@ -149,7 +160,7 @@ class OpenAPIParser::SchemaValidator
       dependent_schemas.each do |property, sub_schema|
         next unless value.key?(property)
 
-        _, err = validatable.validate_schema(value, sub_schema)
+        _, err = validatable.validate_in_place(value, sub_schema)
         return err if err
       end
       nil

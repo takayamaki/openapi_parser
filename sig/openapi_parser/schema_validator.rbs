@@ -31,7 +31,13 @@ module OpenAPIParser
     def valid_without_coercion?: (Object value, OpenAPIParser::Schemas::Schema schema) -> bool
     def validate_in_order: (Object value, Array[untyped] steps) -> [Object, OpenAPIParser::validate_error]
     def validate_schemas_in_order: (Object value, Array[OpenAPIParser::Schemas::Schema] schemas, **untyped) -> [Object, OpenAPIParser::validate_error]
-    def validate_trial: (Object value, OpenAPIParser::Schemas::Schema schema) -> [Object, OpenAPIParser::validate_error]
+    def validate_schemas_in_place: (Object value, Array[OpenAPIParser::Schemas::Schema] schemas, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def validate_in_place: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def validate_trial: (Object value, OpenAPIParser::Schemas::Schema schema, ?in_place: bool) -> [Object, OpenAPIParser::validate_error]
+    attr_reader last_evaluated: OpenAPIParser::SchemaValidator::Evaluated?
+    def evaluated: -> OpenAPIParser::SchemaValidator::Evaluated?
+    def merge_evaluated: (OpenAPIParser::SchemaValidator::Evaluated? other) -> void
+    def collecting_evaluated?: -> bool
     def adopt: (Object value, Object coerced) -> Object
 
     private
@@ -55,7 +61,24 @@ module OpenAPIParser
 
     module Validatable
       def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
+      def validate_in_place: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
       def validate_integer: (Object _value, OpenAPIParser::Schemas::Schema _schema) -> [Object, OpenAPIParser::validate_error]
+    end
+  end
+end
+
+module OpenAPIParser
+  class SchemaValidator
+    class Evaluated
+      attr_reader properties: Set[String]
+      attr_reader items: Set[Integer]
+      def add_property: (String name) -> void
+      def add_item: (Integer index) -> void
+      def add_all_items: -> void
+      def property?: (String name) -> bool
+      def item?: (Integer index) -> bool
+      def all_items?: -> bool
+      def merge!: (Evaluated other) -> self
     end
   end
 end

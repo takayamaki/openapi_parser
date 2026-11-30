@@ -28,6 +28,7 @@ class OpenAPIParser::SchemaValidator
 
         coerced
       end
+      record_evaluated_items(value, prefix_schemas, items_schema)
 
       value.each_index { |idx| value[idx] = coerced_values[idx] } if @coerce_value
 
@@ -55,9 +56,13 @@ class OpenAPIParser::SchemaValidator
       contains_schema = schema.contains
       return [value, nil] unless contains_schema.is_a?(OpenAPIParser::Schemas::Schema)
 
-      count = value.count do |item|
-        _, err = validatable.validate_trial(item, contains_schema)
-        err.nil?
+      count = 0
+      value.each_with_index do |item, idx|
+        _, err = validatable.validate_trial(item, contains_schema, in_place: false)
+        next unless err.nil?
+
+        count += 1
+        evaluated&.add_item(idx)
       end
 
       min = schema.minContains
@@ -67,6 +72,20 @@ class OpenAPIParser::SchemaValidator
       return [nil, OpenAPIParser::NotContains.new(value, schema.object_reference)] if count.zero? && !non_negative_integer?(min)
 
       [value, nil]
+    end
+
+    # 3.1: `prefixItems` evaluates the items it covers, and `items` the rest.
+    def record_evaluated_items(value, prefix_schemas, items_schema)
+      return unless evaluated
+
+      return evaluated.add_all_items if items_schema
+
+      [prefix_schemas.size, value.size].min.times { |idx| evaluated.add_item(idx) }
+    end
+
+    # @return [OpenAPIParser::SchemaValidator::Evaluated, nil]
+    def evaluated
+      validatable.evaluated
     end
 
     # JSON Schema counts a number with a zero fractional part, like 2.0, as an integer.

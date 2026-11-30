@@ -13,7 +13,7 @@ class OpenAPIParser::SchemaValidator
       # Members with `type` go first, so that the other members see the coerced value.
       typed_members, untyped_members = schema.all_of.partition(&:type)
       # We need to store the reference to all of, so we can perform strict check on allowed properties
-      coerced, err = validatable.validate_schemas_in_order(
+      coerced, err = validatable.validate_schemas_in_place(
         value,
         typed_members + untyped_members,
         parent_all_of: true,

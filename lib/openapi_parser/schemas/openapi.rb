@@ -97,6 +97,21 @@ module OpenAPIParser::Schemas
     openapi_attr_value :self_uri, schema_key: :'$self'
 
     # @return [OpenAPIParser::RequestOperation, nil]
+    # 3.1: a schema in this document, or in a document it loads, has
+    # unevaluatedProperties or unevaluatedItems. Validation records what each
+    # keyword evaluates only then.
+    def use_unevaluated!
+      return if @use_unevaluated
+
+      @use_unevaluated = true
+      @referrer&.use_unevaluated!
+    end
+
+    # @return [Boolean]
+    def use_unevaluated?
+      @use_unevaluated || false
+    end
+
     def request_operation(http_method, request_path)
       # 3.1: `paths` is optional (a document may have only `webhooks`), so there is nothing to find
       return nil unless @path_item_finder
