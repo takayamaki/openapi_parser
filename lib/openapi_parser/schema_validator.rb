@@ -17,6 +17,7 @@ require_relative 'schema_validator/if_then_else_validator'
 require_relative 'schema_validator/nil_validator'
 require_relative 'schema_validator/type_mismatch_validator'
 require_relative 'schema_validator/unspecified_type_validator'
+require_relative 'schema_validator/unevaluated'
 
 class OpenAPIParser::SchemaValidator
   # validate value by schema
@@ -89,7 +90,21 @@ class OpenAPIParser::SchemaValidator
   # validate value eby schema
   # @param [Object] value
   # @param [OpenAPIParser::Schemas::Schema] schema
-  def validate_schema(value, schema, **keyword_args)
+  def validate_schema(value, schema, ...)
+    # 3.1: unevaluatedProperties and unevaluatedItems are checked after the other keywords pass.
+    owner = schema.unevaluated_owner if schema.is_a?(OpenAPIParser::Schemas::Schema)
+    return validate_schema_keywords(value, schema, ...) unless owner
+
+    coerced, err = validate_schema_keywords(value, schema, ...)
+    return [nil, err] if err
+
+    unevaluated_validator.check(value, coerced, schema, owner, ...)
+  end
+
+  # validate value by the keywords of schema other than unevaluatedProperties and unevaluatedItems
+  # @param [Object] value
+  # @param [OpenAPIParser::Schemas::Schema] schema
+  def validate_schema_keywords(value, schema, **keyword_args)
     return [value, nil] unless schema
     return validate_schema_with_ref(value, schema, **keyword_args) if schema.is_a?(OpenAPIParser::Schemas::SchemaWithRef)
 
@@ -423,6 +438,10 @@ class OpenAPIParser::SchemaValidator
 
     def nil_validator
       @nil_validator ||= OpenAPIParser::SchemaValidator::NilValidator.new(self, @coerce_value)
+    end
+
+    def unevaluated_validator
+      @unevaluated_validator ||= OpenAPIParser::SchemaValidator::Unevaluated.new(self, @coerce_value)
     end
 
     def unspecified_type_validator
