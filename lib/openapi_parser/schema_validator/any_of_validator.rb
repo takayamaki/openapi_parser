@@ -32,17 +32,9 @@ class OpenAPIParser::SchemaValidator
       # passes counts, not only the first. The others are only tried, so the
       # value is not changed.
       def record_passed_members(value, schema, first)
-        record = validatable.unevaluated_record
-        return unless record
+        return unless validatable.unevaluated_record
 
-        passed = [first]
-        schema.any_of.each_with_index do |s, idx|
-          next if idx <= first
-
-          _, err = validatable.validate_trial(value, s)
-          passed << idx if err.nil?
-        end
-        record.record_any_of(schema, passed)
+        schema.any_of.drop(first + 1).each { |s| validatable.validate_trial(value, s) }
       end
   end
 end

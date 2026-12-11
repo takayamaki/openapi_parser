@@ -25,7 +25,6 @@ class OpenAPIParser::SchemaValidator
       unless resolved_schema
         return [nil, OpenAPIParser::NotExistDiscriminatorMappedSchema.new(mapping_target, discriminator.object_reference)]
       end
-      validatable.unevaluated_record&.record_discriminator(discriminator, resolved_schema)
       validatable.validate_schema(
         value,
         resolved_schema,

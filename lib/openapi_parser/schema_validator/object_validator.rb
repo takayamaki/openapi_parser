@@ -34,15 +34,19 @@ class OpenAPIParser::SchemaValidator
 
       coerced_values = {} if @coerce_value
       record = validatable&.suspend_unevaluated
+      # 3.1: `additionalProperties: true` evaluates every other property
+      record.add_all_properties if record && explicit_additional_properties_true?(schema)
       begin
       value.each do |name, v|
         property_schemas = property_schemas(name, properties, pattern_properties)
         coerced, err = if property_schemas
                          remaining_keys.delete(name)
+                         record&.add_property(name)
                          validate_property(v, property_schemas)
                        # TODO: better handling for parent_all_of with additional_properties
                        elsif !parent_all_of && additional_properties.is_a?(OpenAPIParser::Schemas::Schema)
                          remaining_keys.delete(name)
+                         record&.add_property(name)
                          validatable.validate_schema(v, additional_properties)
                        else
                          [v, nil]
@@ -81,6 +85,12 @@ class OpenAPIParser::SchemaValidator
     end
 
     private
+
+    # `additionalProperties: true` evaluates every other property. Without
+    # `additionalProperties`, the other properties stay unevaluated.
+    def explicit_additional_properties_true?(schema)
+      schema.raw_schema.is_a?(Hash) && schema.raw_schema['additionalProperties'] == true
+    end
 
     # Property names are always strings, so they are checked without coercion.
     # A name like "5" does not become 5 for `propertyNames: { type: integer }`.

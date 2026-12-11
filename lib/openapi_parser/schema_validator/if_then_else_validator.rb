@@ -9,7 +9,6 @@ class OpenAPIParser::SchemaValidator
       return [value, nil] unless schema.if_schema
 
       if_value, if_error = validatable.validate_trial(value, schema.if_schema)
-      validatable.unevaluated_record&.record_if(schema, if_error.nil?)
       if if_error
         return [value, nil] unless schema.else_schema
 
