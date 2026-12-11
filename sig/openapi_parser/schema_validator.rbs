@@ -34,7 +34,7 @@ module OpenAPIParser
     def valid_without_coercion?: (Object value, OpenAPIParser::Schemas::Schema schema) -> bool
     def validate_in_order: (Object value, Array[untyped] steps) -> [Object, OpenAPIParser::validate_error]
     def validate_schemas_in_order: (Object value, Array[OpenAPIParser::Schemas::Schema] schemas, **untyped) -> [Object, OpenAPIParser::validate_error]
-    def validate_trial: (Object value, OpenAPIParser::Schemas::Schema schema) -> [Object, OpenAPIParser::validate_error]
+    def validate_trial: (Object value, OpenAPIParser::Schemas::Schema schema, ?keep: bool) -> [Object, OpenAPIParser::validate_error]
     def adopt: (Object value, Object coerced) -> Object
 
     private
@@ -77,11 +77,14 @@ module OpenAPIParser
       class Record
         EMPTY: Hash[untyped, untyped]
         def any_of: -> Hash[OpenAPIParser::Schemas::Schema, Array[Integer]]
-        def one_of: -> Hash[OpenAPIParser::Schemas::Schema, Integer]
-        def if: -> Hash[OpenAPIParser::Schemas::Schema, bool]
+        def one_of: -> Hash[OpenAPIParser::Schemas::Schema, Array[Integer]]
+        def if: -> Hash[OpenAPIParser::Schemas::Schema, Array[bool]]
         def contains: -> Hash[OpenAPIParser::Schemas::Schema, Array[Integer]]
-        def discriminator: -> Hash[OpenAPIParser::Schemas::Discriminator, OpenAPIParser::Schemas::Schema]
+        def discriminator: -> Hash[OpenAPIParser::Schemas::Discriminator, Array[OpenAPIParser::Schemas::Schema]]
         def initialize: -> void
+        def merge!: (Record other) -> self
+        private def add: [K, V] (Hash[K, Array[V]]? hash, K key, Array[V] results) -> Hash[K, Array[V]]
+        private def merge_hash: [K, V] (Hash[K, Array[V]]? hash, Hash[K, Array[V]] other) -> Hash[K, Array[V]]?
         def record_any_of: (OpenAPIParser::Schemas::Schema schema, Array[Integer] indexes) -> void
         def record_one_of: (OpenAPIParser::Schemas::Schema schema, Integer index) -> void
         def record_if: (OpenAPIParser::Schemas::Schema schema, bool passed) -> void

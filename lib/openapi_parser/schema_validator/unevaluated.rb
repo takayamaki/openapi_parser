@@ -11,7 +11,12 @@ class OpenAPIParser::SchemaValidator
   module Unevaluated
     # The results recorded while an owner is checked. Keys are the schema
     # objects that have the keyword, so a schema reused through `$ref` on the
-    # same value shares one entry.
+    # same value shares one entry. Each entry is the union of the results, so
+    # a schema checked twice on the same value counts both times, like a
+    # value changed by coercion in between.
+    # A check that can fail without failing the whole value, like an `anyOf`
+    # member, records into a Record of its own, which is merged only when the
+    # check passes (SchemaValidator#validate_trial).
     # The Hashes are made when something is recorded, since most owners
     # have only some of the keywords.
     class Record
@@ -28,38 +33,64 @@ class OpenAPIParser::SchemaValidator
       # @param [OpenAPIParser::Schemas::Schema] schema
       # @param [Array<Integer>] indexes the members that passed
       def record_any_of(schema, indexes)
-        (@any_of ||= {}.compare_by_identity)[schema] = indexes
+        @any_of = add(@any_of, schema, indexes)
       end
 
       # @param [OpenAPIParser::Schemas::Schema] schema
       # @param [Integer] index the member that passed
       def record_one_of(schema, index)
-        (@one_of ||= {}.compare_by_identity)[schema] = index
+        @one_of = add(@one_of, schema, [index])
       end
 
       # @param [OpenAPIParser::Schemas::Schema] schema
       # @param [Boolean] passed
       def record_if(schema, passed)
-        (@if ||= {}.compare_by_identity)[schema] = passed
+        @if = add(@if, schema, [passed])
       end
 
       # @param [OpenAPIParser::Schemas::Schema] schema
       # @param [Array<Integer>] offsets the items that matched
       def record_contains(schema, offsets)
-        (@contains ||= {}.compare_by_identity)[schema] = offsets
+        @contains = add(@contains, schema, offsets)
       end
 
       # @param [OpenAPIParser::Schemas::Discriminator] discriminator
       # @param [OpenAPIParser::Schemas::Schema] schema the schema it picked
       def record_discriminator(discriminator, schema)
-        (@discriminator ||= {}.compare_by_identity)[discriminator] = schema
+        @discriminator = add(@discriminator, discriminator, [schema])
       end
 
+      # Add what a passed check recorded.
+      # @param [Record] other
+      def merge!(other)
+        @any_of = merge_hash(@any_of, other.any_of)
+        @one_of = merge_hash(@one_of, other.one_of)
+        @if = merge_hash(@if, other.if)
+        @contains = merge_hash(@contains, other.contains)
+        @discriminator = merge_hash(@discriminator, other.discriminator)
+        self
+      end
+
+      # Each returns a Hash from the key to an Array of the results.
       def any_of = @any_of || EMPTY
       def one_of = @one_of || EMPTY
       def if = @if || EMPTY
       def contains = @contains || EMPTY
       def discriminator = @discriminator || EMPTY
+
+      private
+
+        def add(hash, key, results)
+          hash ||= {}.compare_by_identity
+          current = hash[key]
+          hash[key] = current ? current | results : results
+          hash
+        end
+
+        def merge_hash(hash, other)
+          other.each { |key, results| hash = add(hash, key, results) }
+          hash
+        end
     end
 
     class << self
@@ -108,18 +139,16 @@ class OpenAPIParser::SchemaValidator
             indexes.each { |idx| yield members[idx], false }
           end
 
-          if (members = schema.one_of) && (idx = @record.one_of[schema])
-            yield members[idx], false
+          if (members = schema.one_of) && (indexes = @record.one_of[schema])
+            indexes.each { |idx| yield members[idx], false }
           end
 
-          if schema.if_schema
-            case @record.if[schema]
-            when true
+          if schema.if_schema && (results = @record.if[schema])
+            if results.include?(true)
               yield schema.if_schema, false
               yield schema.then_schema, false if schema.then_schema
-            when false
-              yield schema.else_schema, false if schema.else_schema
             end
+            yield schema.else_schema, false if results.include?(false) && schema.else_schema
           end
         end
     end
@@ -183,13 +212,13 @@ class OpenAPIParser::SchemaValidator
 
           # anyOf / oneOf in 3.0 picked a member by discriminator
           if schema.any_of || schema.one_of
-            visit(picked, false)
+            picked.each { |s| visit(s, false) }
             return false
           end
           return false if @dispatching&.include?(schema)
 
           (@dispatching ||= []).push(schema)
-          visit(picked, false)
+          picked.each { |s| visit(s, false) }
           @dispatching&.pop
           true
         end

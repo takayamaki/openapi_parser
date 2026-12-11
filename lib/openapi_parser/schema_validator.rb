@@ -123,7 +123,7 @@ class OpenAPIParser::SchemaValidator
 
     # `not` rejects a value that is valid against its schema.
     if schema.respond_to?(:not) && schema.not.is_a?(OpenAPIParser::Schemas::Schema)
-      _, not_error = validate_trial(value, schema.not)
+      _, not_error = validate_trial(value, schema.not, keep: false)
       return [nil, OpenAPIParser::NotSchemaMatched.new(value, schema.not.object_reference)] unless not_error
     end
 
@@ -194,10 +194,18 @@ class OpenAPIParser::SchemaValidator
   # @param [Object] value
   # @param [OpenAPIParser::Schemas::Schema] schema
   # @return [Array] coerced value and error
-  def validate_trial(value, schema)
-    return validate_schema(value, schema) unless @coerce_value
-
-    validate_schema(copy_containers(value), schema)
+  # 3.1: while an unevaluatedProperties / unevaluatedItems owner is checked,
+  # the check records into a Record of its own, added to the owner's only
+  # when it passes and `keep` is true.
+  # @param [Boolean] keep false for a check whose results never count, like `not`
+  def validate_trial(value, schema, keep: true)
+    outer = @unevaluated_record
+    @unevaluated_record = Unevaluated::Record.new if outer
+    coerced, err = @coerce_value ? validate_schema(copy_containers(value), schema) : validate_schema(value, schema)
+    outer.merge!(@unevaluated_record) if outer && keep && err.nil?
+    [coerced, err]
+  ensure
+    @unevaluated_record = outer
   end
 
   # Write the result of a used trial back into the value, as a passed check
