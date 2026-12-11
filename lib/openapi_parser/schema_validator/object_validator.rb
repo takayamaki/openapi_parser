@@ -33,6 +33,8 @@ class OpenAPIParser::SchemaValidator
       return [nil, property_names_error] if property_names_error
 
       coerced_values = {} if @coerce_value
+      record = validatable&.suspend_unevaluated
+      begin
       value.each do |name, v|
         property_schemas = property_schemas(name, properties, pattern_properties)
         coerced, err = if property_schemas
@@ -49,6 +51,9 @@ class OpenAPIParser::SchemaValidator
         return [nil, err] if err
 
         coerced_values[name] = coerced if coerced_values
+      end
+      ensure
+        validatable&.resume_unevaluated(record)
       end
 
       remaining_keys.delete(discriminator_property_name) if discriminator_property_name

@@ -27,6 +27,9 @@ module OpenAPIParser
     def initialize: (Hash[bot, bot] value, OpenAPIParser::Schemas::Schema schema, OpenAPIParser::SchemaValidator::Options options) -> untyped
     def validate_data: -> Object
     def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, **bot) -> [Object, OpenAPIParser::validate_error]
+    attr_reader unevaluated_record: OpenAPIParser::SchemaValidator::Unevaluated::Record?
+    def suspend_unevaluated: -> OpenAPIParser::SchemaValidator::Unevaluated::Record?
+    def resume_unevaluated: (OpenAPIParser::SchemaValidator::Unevaluated::Record? record) -> void
     def validate_integer: (Object value, OpenAPIParser::Schemas::Schema schema) -> [Object, OpenAPIParser::validate_error]
     def valid_without_coercion?: (Object value, OpenAPIParser::Schemas::Schema schema) -> bool
     def validate_in_order: (Object value, Array[untyped] steps) -> [Object, OpenAPIParser::validate_error]
@@ -35,6 +38,13 @@ module OpenAPIParser
     def adopt: (Object value, Object coerced) -> Object
 
     private
+    @unevaluated_record: OpenAPIParser::SchemaValidator::Unevaluated::Record?
+    @entering_owner: OpenAPIParser::Schemas::Schema?
+    def validate_ref_siblings: (Object value, OpenAPIParser::Schemas::Schema siblings, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def unevaluated_owner?: (OpenAPIParser::Schemas::Schema schema) -> bool
+    def entering_owner?: (OpenAPIParser::Schemas::Schema schema) -> bool
+    def validate_unevaluated_owner: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def check_unevaluated: (Object value, Object coerced, OpenAPIParser::Schemas::Schema schema, OpenAPIParser::SchemaValidator::Unevaluated::Record record, bool parent_all_of) -> [Object, OpenAPIParser::validate_error]
     def copy_containers: (Object value) -> Object
     def validator: (Object value, OpenAPIParser::Schemas::Schema schema) -> [OpenAPIParser::SchemaValidator::Base, OpenAPIParser::validate_error]
     def validator_for_type: (String? type) -> OpenAPIParser::SchemaValidator::Base
@@ -56,6 +66,58 @@ module OpenAPIParser
     module Validatable
       def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
       def validate_integer: (Object _value, OpenAPIParser::Schemas::Schema _schema) -> [Object, OpenAPIParser::validate_error]
+      def unevaluated_record: -> OpenAPIParser::SchemaValidator::Unevaluated::Record?
+    end
+  end
+end
+
+module OpenAPIParser
+  class SchemaValidator
+    module Unevaluated
+      class Record
+        EMPTY: Hash[untyped, untyped]
+        def any_of: -> Hash[OpenAPIParser::Schemas::Schema, Array[Integer]]
+        def one_of: -> Hash[OpenAPIParser::Schemas::Schema, Integer]
+        def if: -> Hash[OpenAPIParser::Schemas::Schema, bool]
+        def contains: -> Hash[OpenAPIParser::Schemas::Schema, Array[Integer]]
+        def discriminator: -> Hash[OpenAPIParser::Schemas::Discriminator, OpenAPIParser::Schemas::Schema]
+        def initialize: -> void
+        def record_any_of: (OpenAPIParser::Schemas::Schema schema, Array[Integer] indexes) -> void
+        def record_one_of: (OpenAPIParser::Schemas::Schema schema, Integer index) -> void
+        def record_if: (OpenAPIParser::Schemas::Schema schema, bool passed) -> void
+        def record_contains: (OpenAPIParser::Schemas::Schema schema, Array[Integer] offsets) -> void
+        def record_discriminator: (OpenAPIParser::Schemas::Discriminator discriminator, OpenAPIParser::Schemas::Schema schema) -> void
+      end
+
+      def self.unevaluated_properties: (OpenAPIParser::Schemas::Schema schema, Hash[String, untyped] value, Record record, bool parent_all_of) -> Array[String]
+      def self.unevaluated_items: (OpenAPIParser::Schemas::Schema schema, Array[untyped] value, Record record) -> Array[Integer]
+
+      module SameValue
+        @record: Record
+        private def each_passed_in_place: (OpenAPIParser::Schemas::Schema schema) { (OpenAPIParser::Schemas::Schema, bool) -> void } -> void
+      end
+
+      class PropertyWalk
+        include SameValue
+        @value: Hash[String, untyped]
+        @dispatching: Array[OpenAPIParser::Schemas::Schema]?
+        @regexps: Hash[String, Regexp]?
+        attr_reader evaluated: Set[String]
+        def initialize: (Hash[String, untyped] value, Record record) -> void
+        def visit: (untyped schema, bool parent_all_of, ?bool owner) -> void
+        private def visit_discriminator: (OpenAPIParser::Schemas::Schema schema) -> bool
+        private def count_object_keywords: (OpenAPIParser::Schemas::Schema schema, bool parent_all_of) -> void
+        private def regexp: (String pattern) -> Regexp
+      end
+
+      class ItemWalk
+        include SameValue
+        @value: Array[untyped]
+        attr_reader prefix: Integer
+        attr_reader evaluated: Set[Integer]
+        def initialize: (Array[untyped] value, Record record) -> void
+        def visit: (untyped schema, ?bool owner) -> void
+      end
     end
   end
 end

@@ -12,14 +12,37 @@ class OpenAPIParser::SchemaValidator
       end
 
       errors = {} if discriminator
-      schema.any_of.each do |s|
+      schema.any_of.each_with_index do |s, idx|
         coerced, err = validatable.validate_trial(value, s)
-        return [validatable.adopt(value, coerced), nil] if err.nil?
+        if err.nil?
+          adopted = validatable.adopt(value, coerced)
+          record_passed_members(value, schema, idx)
+          return [adopted, nil]
+        end
 
         errors[s] = err if errors
       end
       error = discriminator_member_error(discriminator, value, errors) if errors
       [nil, error || OpenAPIParser::NotAnyOf.new(value, schema.object_reference)]
     end
+
+    private
+
+      # 3.1: for unevaluatedProperties and unevaluatedItems, every member that
+      # passes counts, not only the first. The others are only tried, so the
+      # value is not changed.
+      def record_passed_members(value, schema, first)
+        record = validatable.unevaluated_record
+        return unless record
+
+        passed = [first]
+        schema.any_of.each_with_index do |s, idx|
+          next if idx <= first
+
+          _, err = validatable.validate_trial(value, s)
+          passed << idx if err.nil?
+        end
+        record.record_any_of(schema, passed)
+      end
   end
 end
