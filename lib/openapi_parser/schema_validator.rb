@@ -347,7 +347,7 @@ class OpenAPIParser::SchemaValidator
     # Check the properties and items that no other keyword of the schema evaluated.
     # @return [Array] coerced value and error
     def check_unevaluated(value, coerced, owner, frame)
-      target = json_value?(coerced) ? coerced : value
+      target = OpenAPIParser::SchemaValidator.json_value?(coerced) ? coerced : value
       err = check_unevaluated_properties(target, owner, frame) if owner.unevaluated_properties && target.is_a?(Hash)
       err ||= check_unevaluated_items(target, owner, frame) if owner.unevaluated_items && target.is_a?(Array)
       err ? [nil, err] : [coerced, nil]
