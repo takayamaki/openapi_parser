@@ -7,14 +7,20 @@ class OpenAPIParser::SchemaValidator
     def coerce_and_validate(value, schema, **_keyword_args)
       return OpenAPIParser::ValidateError.build_error_result(value, schema) unless value.kind_of?(Array)
 
-      value, err = validate_max_min_items(value, schema)
-      return [nil, err] if err
+      if schema.maxItems || schema.minItems
+        value, err = validate_max_min_items(value, schema)
+        return [nil, err] if err
+      end
 
-      value, err = validate_unique_items(value, schema)
-      return [nil, err] if err
+      if schema.uniqueItems
+        value, err = validate_unique_items(value, schema)
+        return [nil, err] if err
+      end
 
-      value, err = validate_contains(value, schema)
-      return [nil, err] if err
+      if schema.contains
+        value, err = validate_contains(value, schema)
+        return [nil, err] if err
+      end
 
       # 3.1: prefixItems positionally validates the leading N elements.
       # Elements past the prefix fall back to schema.items, matching how
