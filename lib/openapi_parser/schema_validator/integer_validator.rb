@@ -12,11 +12,15 @@ class OpenAPIParser::SchemaValidator
 
       return OpenAPIParser::ValidateError.build_error_result(value, schema) unless integer?(value, schema)
 
-      value, err = check_enum_include(value, schema)
-      return [nil, err] if err
+      if schema.enum
+        value, err = check_enum_include(value, schema)
+        return [nil, err] if err
+      end
 
-      value, err = check_multiple_of(value, schema)
-      return [nil, err] if err
+      if schema.multipleOf
+        value, err = check_multiple_of(value, schema)
+        return [nil, err] if err
+      end
 
       check_minimum_maximum(value, schema)
     end

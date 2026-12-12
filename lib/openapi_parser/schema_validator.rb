@@ -43,6 +43,8 @@ class OpenAPIParser::SchemaValidator
   # number so that an Integer is checked as an integer.
   VALUE_TYPES = %w[object array string integer number boolean].freeze
   CONST_KEY = 'const'.freeze
+  BINARY_FORMAT = 'binary'.freeze
+  STRING_TYPE = 'string'.freeze
 
   class << self
     # validate schema data
@@ -114,7 +116,7 @@ class OpenAPIParser::SchemaValidator
       return [nil, OpenAPIParser::NotSchemaMatched.new(value, schema.not.object_reference)] unless not_error
     end
 
-    return validate_composition(value, schema, **keyword_args) if composition_validators(schema).any?
+    return validate_composition(value, schema, **keyword_args) if composition?(schema)
 
     validate_without_composition(value, schema, **keyword_args)
   end
@@ -228,6 +230,11 @@ class OpenAPIParser::SchemaValidator
       validate_schemas_in_order(value, schemas, **keyword_args)
     end
 
+    # @return [Boolean] whether the schema has a composition keyword
+    def composition?(schema)
+      schema.any_of || schema.all_of || schema.one_of || schema.if_schema
+    end
+
     # @return [Array<OpenAPIParser::SchemaValidator::Base>]
     def composition_validators(schema)
       validators = []
@@ -328,7 +335,7 @@ class OpenAPIParser::SchemaValidator
     def binary_string_in_type_array?(value, schema)
       return false if value.is_a?(String)
 
-      schema.format == 'binary' && schema.type.is_a?(Array) && schema.type.include?('string')
+      schema.format == BINARY_FORMAT && schema.type.is_a?(Array) && schema.type.include?(STRING_TYPE)
     end
 
     # 3.1: when coercing, a value whose class matches no listed type is tried

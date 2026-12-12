@@ -2,24 +2,32 @@ class OpenAPIParser::SchemaValidator
   class ArrayValidator < Base
     include ::OpenAPIParser::SchemaValidator::Enumable
 
+    EMPTY_ARRAY = [].freeze
+
     # @param [Array] value
     # @param [OpenAPIParser::Schemas::Schema] schema
     def coerce_and_validate(value, schema, **_keyword_args)
       return OpenAPIParser::ValidateError.build_error_result(value, schema) unless value.kind_of?(Array)
 
-      value, err = validate_max_min_items(value, schema)
-      return [nil, err] if err
+      if schema.maxItems || schema.minItems
+        value, err = validate_max_min_items(value, schema)
+        return [nil, err] if err
+      end
 
-      value, err = validate_unique_items(value, schema)
-      return [nil, err] if err
+      if schema.uniqueItems
+        value, err = validate_unique_items(value, schema)
+        return [nil, err] if err
+      end
 
-      value, err = validate_contains(value, schema)
-      return [nil, err] if err
+      if schema.contains
+        value, err = validate_contains(value, schema)
+        return [nil, err] if err
+      end
 
       # 3.1: prefixItems positionally validates the leading N elements.
       # Elements past the prefix fall back to schema.items, matching how
       # JSON Schema 2020-12 layers the two keywords.
-      prefix_schemas = schema.prefix_items || []
+      prefix_schemas = schema.prefix_items || EMPTY_ARRAY
       items_schema = schema.items
       coerced_values = value.each_with_index.map do |v, idx|
         sub_schema = prefix_schemas[idx] || items_schema
