@@ -43,6 +43,8 @@ class OpenAPIParser::SchemaValidator
   # number so that an Integer is checked as an integer.
   VALUE_TYPES = %w[object array string integer number boolean].freeze
   CONST_KEY = 'const'.freeze
+  # Marks the step that checks the keywords next to the composition keywords.
+  SIBLING_KEYWORDS = :sibling_keywords
   BINARY_FORMAT = 'binary'.freeze
   STRING_TYPE = 'string'.freeze
 
@@ -250,14 +252,22 @@ class OpenAPIParser::SchemaValidator
     # `type` goes first, so that the other steps see the coerced value.
     # @return [Array] coerced value and error
     def validate_composition(value, schema, **keyword_args)
-      composition_steps = composition_validators(schema).map do |v|
-        ->(input) { v.coerce_and_validate(input, schema, **keyword_args) }
-      end
       # Skip discriminator dispatch when checking sibling keywords.
-      parents = (keyword_args[:parent_discriminator_schemas] || []) + [schema]
-      other_step = ->(input) { validate_without_composition(input, schema, **keyword_args, parent_discriminator_schemas: parents) }
+      sibling_args = if schema.discriminator
+                       keyword_args.merge(parent_discriminator_schemas: (keyword_args[:parent_discriminator_schemas] || []) + [schema])
+                     else
+                       keyword_args
+                     end
+      validators = composition_validators(schema)
+      steps = schema.type ? [SIBLING_KEYWORDS, *validators] : [*validators, SIBLING_KEYWORDS]
 
-      validate_in_order(value, schema.type ? [other_step, *composition_steps] : [*composition_steps, other_step])
+      each_in_order(value, steps) do |input, step|
+        if step.equal?(SIBLING_KEYWORDS)
+          validate_without_composition(input, schema, **sibling_args)
+        else
+          step.coerce_and_validate(input, schema, **keyword_args)
+        end
+      end
     end
 
     # @return [Array] coerced value and error
