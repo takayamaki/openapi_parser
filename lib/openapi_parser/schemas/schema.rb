@@ -170,6 +170,14 @@ module OpenAPIParser::Schemas
       @additional_properties.nil? ? true : @additional_properties
     end
 
+    # The allOf members with `type` first, so that the other members see the coerced value.
+    # @return [Array<Schema>, nil]
+    def all_of_typed_first
+      return nil unless all_of
+
+      @all_of_typed_first ||= all_of.partition(&:type).flatten.freeze
+    end
+
     # 3.1: a boolean schema (`true` / `false`) has no keywords to load.
     def load_data
       return super if raw_schema.is_a?(::Hash)
