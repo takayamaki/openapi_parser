@@ -2,6 +2,8 @@ class OpenAPIParser::SchemaValidator
   class ArrayValidator < Base
     include ::OpenAPIParser::SchemaValidator::Enumable
 
+    EMPTY_ARRAY = [].freeze
+
     # @param [Array] value
     # @param [OpenAPIParser::Schemas::Schema] schema
     def coerce_and_validate(value, schema, **_keyword_args)
@@ -71,7 +73,7 @@ class OpenAPIParser::SchemaValidator
     # @param [Array, nil] coerced_values gets the coerced items when coerce_value is on
     # @return [OpenAPIParser::OpenAPIError, nil]
     def validate_items(value, schema, coerced_values)
-      prefix_schemas = schema.prefix_items || []
+      prefix_schemas = schema.prefix_items || EMPTY_ARRAY
       items_schema = schema.items
       record = validatable.suspend_unevaluated
       value.each_with_index do |v, idx|
