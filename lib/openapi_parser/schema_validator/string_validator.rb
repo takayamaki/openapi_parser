@@ -9,7 +9,7 @@ class OpenAPIParser::SchemaValidator
       @date_coerce_class = date_coerce_class
     end
 
-    def coerce_and_validate(value, schema, **_keyword_args)
+    def coerce_and_validate(value, schema, _keyword_args = NO_KEYWORDS)
       unless value.kind_of?(String)
         # Skip validation if the format is `binary`, even if the value is not an actual string.
         # ref: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.0.3.md#data-types

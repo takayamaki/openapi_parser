@@ -4,7 +4,7 @@ class OpenAPIParser::SchemaValidator
 
     # @param [Array] value
     # @param [OpenAPIParser::Schemas::Schema] schema
-    def coerce_and_validate(value, schema, **_keyword_args)
+    def coerce_and_validate(value, schema, _keyword_args = NO_KEYWORDS)
       return OpenAPIParser::ValidateError.build_error_result(value, schema) unless value.kind_of?(Array)
 
       value, err = validate_max_min_items(value, schema)

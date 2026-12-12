@@ -4,6 +4,7 @@ module OpenAPIParser
     include Validatable
     VALUE_TYPES: Array[String]
     CONST_KEY: String
+    NO_KEYWORDS: Hash[Symbol, untyped]
     @value: Hash[bot, bot]
     @schema: OpenAPIParser::Schemas::Schema
     @coerce_value: bool | nil
@@ -26,11 +27,11 @@ module OpenAPIParser
     def self.json_value?: (untyped value) -> bool
     def initialize: (Hash[bot, bot] value, OpenAPIParser::Schemas::Schema schema, OpenAPIParser::SchemaValidator::Options options) -> untyped
     def validate_data: -> Object
-    def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, **bot) -> [Object, OpenAPIParser::validate_error]
+    def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, ?Hash[Symbol, untyped] keyword_args) -> [Object, OpenAPIParser::validate_error]
     def validate_integer: (Object value, OpenAPIParser::Schemas::Schema schema) -> [Object, OpenAPIParser::validate_error]
     def valid_without_coercion?: (Object value, OpenAPIParser::Schemas::Schema schema) -> bool
     def validate_in_order: (Object value, Array[untyped] steps) -> [Object, OpenAPIParser::validate_error]
-    def validate_schemas_in_order: (Object value, Array[OpenAPIParser::Schemas::Schema] schemas, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def validate_schemas_in_order: (Object value, Array[OpenAPIParser::Schemas::Schema] schemas, ?Hash[Symbol, untyped] keyword_args) -> [Object, OpenAPIParser::validate_error]
     def validate_trial: (Object value, OpenAPIParser::Schemas::Schema schema) -> [Object, OpenAPIParser::validate_error]
     def adopt: (Object value, Object coerced) -> Object
 
@@ -39,7 +40,7 @@ module OpenAPIParser
     def validator: (Object value, OpenAPIParser::Schemas::Schema schema) -> [OpenAPIParser::SchemaValidator::Base, OpenAPIParser::validate_error]
     def validator_for_type: (String? type) -> OpenAPIParser::SchemaValidator::Base
     def coerce_into_type_array?: (Object value, OpenAPIParser::Schemas::Schema schema) -> bool
-    def coerce_into_type_array: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
+    def coerce_into_type_array: (Object value, OpenAPIParser::Schemas::Schema schema, Hash[Symbol, untyped] keyword_args) -> [Object, OpenAPIParser::validate_error]
     def string_validator: -> OpenAPIParser::SchemaValidator::StringValidator
     def integer_validator: -> OpenAPIParser::SchemaValidator::IntegerValidator
     def float_validator: -> OpenAPIParser::SchemaValidator::FloatValidator
@@ -54,7 +55,7 @@ module OpenAPIParser
     def unspecified_type_validator: -> OpenAPIParser::SchemaValidator::UnspecifiedTypeValidator
 
     module Validatable
-      def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, **untyped) -> [Object, OpenAPIParser::validate_error]
+      def validate_schema: (Object value, OpenAPIParser::Schemas::Schema schema, ?Hash[Symbol, untyped] keyword_args) -> [Object, OpenAPIParser::validate_error]
       def validate_integer: (Object _value, OpenAPIParser::Schemas::Schema _schema) -> [Object, OpenAPIParser::validate_error]
     end
   end

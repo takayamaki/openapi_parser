@@ -9,7 +9,7 @@ class OpenAPIParser::SchemaValidator
     attr_reader :validatable
 
     # need override
-    def coerce_and_validate(_value, _schema, **_keyword_args)
+    def coerce_and_validate(_value, _schema, _keyword_args = NO_KEYWORDS)
       raise 'need implement'
     end
 
