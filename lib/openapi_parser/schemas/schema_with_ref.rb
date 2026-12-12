@@ -26,6 +26,13 @@ module OpenAPIParser::Schemas
       nil
     end
 
+    # The resolved target and the keywords next to `$ref`, the one with `type` first,
+    # so that the other sees the coerced value.
+    # @return [Array<Schema>]
+    def ref_schemas_in_order
+      @ref_schemas_in_order ||= [ref_target, ref_siblings].partition(&:type).flatten.freeze
+    end
+
     def expand_reference(root, validate_references)
       new_object = expand_object(root, @ref_target, validate_references)
       if new_object

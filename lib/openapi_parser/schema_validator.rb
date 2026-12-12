@@ -269,8 +269,7 @@ class OpenAPIParser::SchemaValidator
       # for the whole schema, so that they see what `$ref` evaluated.
       return validate_ref_siblings(value, siblings, **keyword_args) unless target.is_a?(OpenAPIParser::Schemas::Schema)
 
-      schemas = [target, siblings].partition(&:type).flatten
-      each_in_order(value, schemas) do |input, s|
+      each_in_order(value, schema.ref_schemas_in_order) do |input, s|
         s.equal?(siblings) ? validate_ref_siblings(input, s, **keyword_args) : validate_schema(input, s, **keyword_args)
       end
     end
