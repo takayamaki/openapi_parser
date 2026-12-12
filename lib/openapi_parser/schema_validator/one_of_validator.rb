@@ -2,7 +2,7 @@ class OpenAPIParser::SchemaValidator
   class OneOfValidator < Base
     # @param [Object] value
     # @param [OpenAPIParser::Schemas::Schema] schema
-    def coerce_and_validate(value, schema, **_keyword_args)
+    def coerce_and_validate(value, schema, _keyword_args = NO_KEYWORDS)
       if value.nil? && legacy_nullable?(schema)
         return [value, nil]
       end
