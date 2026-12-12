@@ -24,3 +24,26 @@ def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     puts format("%s %s %.1f %d", name, coerce ? "on" : "off", ms, allocs)
   end
 end
+
+# Many small validations: every suite test that suite.rb compares, once per run.
+# Shows the cost of each validate call, which the big arrays above hide.
+if ENV["JSON_SCHEMA_TEST_SUITE"]
+  require_relative "compiler"
+  require_relative "suite_cases"
+  cases, = SuiteCases.load
+  opts = OpenAPIParser::SchemaValidator::Options.new
+  run = lambda do
+    cases.each do |target, _, data|
+      OpenAPIParser::SchemaValidator.validate(data, target, opts)
+    rescue OpenAPIParser::OpenAPIError
+      nil
+    end
+  end
+  5.times { run.call }
+  GC.start
+  a0 = GC.stat(:total_allocated_objects)
+  run.call
+  allocs = GC.stat(:total_allocated_objects) - a0
+  ms = 5.times.map { t0 = now; 10.times { run.call }; now - t0 }.min * 1000
+  puts format("suite off %.1f %d", ms, allocs)
+end
