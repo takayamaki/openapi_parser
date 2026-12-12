@@ -4,6 +4,7 @@ module OpenAPIParser
     include Validatable
     VALUE_TYPES: Array[String]
     CONST_KEY: String
+    SIBLING_KEYWORDS: Symbol
     @value: Hash[bot, bot]
     @schema: OpenAPIParser::Schemas::Schema
     @coerce_value: bool | nil
