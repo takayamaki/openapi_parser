@@ -17,8 +17,10 @@ class OpenAPIParser::SchemaValidator
         return [nil, err] if err
       end
 
-      value, err = check_multiple_of(value, schema)
-      return [nil, err] if err
+      if schema.multipleOf
+        value, err = check_multiple_of(value, schema)
+        return [nil, err] if err
+      end
 
       check_minimum_maximum(value, schema)
     end
