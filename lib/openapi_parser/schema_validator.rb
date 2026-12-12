@@ -114,7 +114,7 @@ class OpenAPIParser::SchemaValidator
       return [nil, OpenAPIParser::NotSchemaMatched.new(value, schema.not.object_reference)] unless not_error
     end
 
-    return validate_composition(value, schema, **keyword_args) if composition_validators(schema).any?
+    return validate_composition(value, schema, **keyword_args) if composition?(schema)
 
     validate_without_composition(value, schema, **keyword_args)
   end
@@ -226,6 +226,11 @@ class OpenAPIParser::SchemaValidator
 
       schemas = [target, schema.ref_siblings].partition(&:type).flatten
       validate_schemas_in_order(value, schemas, **keyword_args)
+    end
+
+    # @return [Boolean] whether the schema has a composition keyword
+    def composition?(schema)
+      schema.any_of || schema.all_of || schema.one_of || schema.if_schema ? true : false
     end
 
     # @return [Array<OpenAPIParser::SchemaValidator::Base>]
