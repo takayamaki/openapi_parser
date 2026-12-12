@@ -23,8 +23,10 @@ class OpenAPIParser::SchemaValidator
         return OpenAPIParser::ValidateError.build_error_result(value, schema)
       end
 
-      value, err = check_enum_include(value, schema)
-      return [nil, err] if err
+      if schema.enum
+        value, err = check_enum_include(value, schema)
+        return [nil, err] if err
+      end
 
       if schema.pattern
         value, err = pattern_validate(value, schema)
