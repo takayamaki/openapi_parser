@@ -2,6 +2,8 @@ class OpenAPIParser::SchemaValidator
   class ArrayValidator < Base
     include ::OpenAPIParser::SchemaValidator::Enumable
 
+    EMPTY_ARRAY = [].freeze
+
     # @param [Array] value
     # @param [OpenAPIParser::Schemas::Schema] schema
     def coerce_and_validate(value, schema, **_keyword_args)
@@ -25,17 +27,18 @@ class OpenAPIParser::SchemaValidator
       # 3.1: prefixItems positionally validates the leading N elements.
       # Elements past the prefix fall back to schema.items, matching how
       # JSON Schema 2020-12 layers the two keywords.
-      prefix_schemas = schema.prefix_items || []
+      prefix_schemas = schema.prefix_items || EMPTY_ARRAY
       items_schema = schema.items
-      coerced_values = value.each_with_index.map do |v, idx|
+      coerced_values = [] if @coerce_value
+      value.each_with_index do |v, idx|
         sub_schema = prefix_schemas[idx] || items_schema
         coerced, err = validatable.validate_schema(v, sub_schema)
         return [nil, err] if err
 
-        coerced
+        coerced_values << coerced if coerced_values
       end
 
-      value.each_index { |idx| value[idx] = coerced_values[idx] } if @coerce_value
+      value.each_index { |idx| value[idx] = coerced_values[idx] } if coerced_values
 
       check_enum_include(value, schema)
     end
