@@ -2,6 +2,12 @@ class OpenAPIParser::SchemaValidator
   class StringValidator < Base
     include ::OpenAPIParser::SchemaValidator::Enumable
 
+    BINARY = 'binary'.freeze
+    EMAIL = 'email'.freeze
+    UUID = 'uuid'.freeze
+    DATE = 'date'.freeze
+    DATE_TIME = 'date-time'.freeze
+
     def initialize(validator, allow_empty_date_and_datetime, coerce_value, datetime_coerce_class, date_coerce_class)
       super(validator, coerce_value)
       @allow_empty_date_and_datetime = allow_empty_date_and_datetime
@@ -13,7 +19,7 @@ class OpenAPIParser::SchemaValidator
       unless value.kind_of?(String)
         # Skip validation if the format is `binary`, even if the value is not an actual string.
         # ref: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/3.0.3.md#data-types
-        if schema.format == 'binary'
+        if schema.format == BINARY
           # TODO:
           # It would be better to check whether the value is an instance of `Rack::Multipart::UploadFile`,
           # `ActionDispatch::Http::UploadedFile`, or another similar class.
@@ -38,28 +44,29 @@ class OpenAPIParser::SchemaValidator
         return [nil, err] if err
       end
 
-      # The checks below only check a value that has one of their formats.
+      # Each check below only checks a value that has its format.
       return [value, nil] unless schema.format
 
-      original = value
-      value, err = validate_email_format(value, schema)
-      return [nil, err] if err
-
-      value, err = validate_uuid_format(value, schema)
-      return [nil, err] if err
-
-      value, err = validate_date_format(value, schema)
-      return [nil, err] if err
-
-      value, err = validate_datetime_format(value, schema)
-      return [nil, err] if err
-
-      validatable&.remember_json_value(value, original) unless OpenAPIParser::SchemaValidator.json_value?(value)
-
-      [value, nil]
+      case schema.format
+      when EMAIL then validate_email_format(value, schema)
+      when UUID then validate_uuid_format(value, schema)
+      when DATE then remember_original(value, validate_date_format(value, schema))
+      when DATE_TIME then remember_original(value, validate_datetime_format(value, schema))
+      else [value, nil]
+      end
     end
 
     private
+
+      # Other schemas check a coerced date as the string it came from.
+      # @param [String] value
+      # @param [Array] result coerced value and error
+      # @return [Array] the result
+      def remember_original(value, result)
+        coerced, = result
+        validatable&.remember_json_value(coerced, value) unless OpenAPIParser::SchemaValidator.json_value?(coerced)
+        result
+      end
 
       # @param [OpenAPIParser::Schemas::Schema] schema
       def pattern_validate(value, schema)
@@ -78,7 +85,7 @@ class OpenAPIParser::SchemaValidator
       end
 
       def validate_email_format(value, schema)
-        return [value, nil] unless schema.format == 'email'
+        return [value, nil] unless schema.format == EMAIL
 
         return [value, nil] if value.match?(URI::MailTo::EMAIL_REGEXP)
 
@@ -86,7 +93,7 @@ class OpenAPIParser::SchemaValidator
       end
 
       def validate_uuid_format(value, schema)
-        return [value, nil] unless schema.format == 'uuid'
+        return [value, nil] unless schema.format == UUID
 
         return [value, nil] if value.match(/^[0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}$/)
 
@@ -95,10 +102,10 @@ class OpenAPIParser::SchemaValidator
 
       def validate_date_format(value, schema)
         if @allow_empty_date_and_datetime && value.to_s.empty?
-          return [value, nil] if schema.format == 'date'
+          return [value, nil] if schema.format == DATE
         end
 
-        return [value, nil] unless schema.format == 'date'
+        return [value, nil] unless schema.format == DATE
 
         return [nil, OpenAPIParser::InvalidDateFormat.new(value, schema.object_reference)] unless value =~ /^\d{4}-\d{2}-\d{2}$/
 
@@ -119,10 +126,10 @@ class OpenAPIParser::SchemaValidator
 
       def validate_datetime_format(value, schema)
         if @allow_empty_date_and_datetime && value.to_s.empty?
-          return [value, nil] if schema.format == 'date-time'
+          return [value, nil] if schema.format == DATE_TIME
         end
 
-        return [value, nil] unless schema.format == 'date-time'
+        return [value, nil] unless schema.format == DATE_TIME
 
         begin
           if @datetime_coerce_class.nil?
