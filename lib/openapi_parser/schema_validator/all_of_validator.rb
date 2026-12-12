@@ -1,6 +1,8 @@
 # validate AllOf schema
 class OpenAPIParser::SchemaValidator
   class AllOfValidator < Base
+    OBJECT_TYPE = 'object'.freeze
+
     # coerce and validate value
     # @param [Object] value
     # @param [OpenAPIParser::Schemas::Schema] schema
@@ -25,7 +27,7 @@ class OpenAPIParser::SchemaValidator
       # additionalProperties validation.
       # If this is not allOf having array of objects inside, but e.g. having another anyOf/oneOf nested,
       # the properties are not checked here either.
-      return [coerced, nil] if schema.all_of.any? { |s| s.type != "object" || s.additional_properties }
+      return [coerced, nil] if schema.all_of.any? { |s| s.type != OBJECT_TYPE || s.additional_properties }
 
       remaining_keys = value.kind_of?(Hash) ? value.keys : []
       schema.all_of.each do |s|

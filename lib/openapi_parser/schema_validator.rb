@@ -44,6 +44,7 @@ class OpenAPIParser::SchemaValidator
   # number so that an Integer is checked as an integer.
   VALUE_TYPES = %w[object array string integer number boolean].freeze
   CONST_KEY = 'const'.freeze
+  STRING_TYPE = 'string'.freeze
 
   class << self
     # validate schema data
@@ -447,7 +448,7 @@ class OpenAPIParser::SchemaValidator
     def binary_string_in_type_array?(value, schema)
       return false if value.is_a?(String)
 
-      schema.format == 'binary' && schema.type.is_a?(Array) && schema.type.include?('string')
+      schema.format == StringValidator::BINARY && schema.type.is_a?(Array) && schema.type.include?(STRING_TYPE)
     end
 
     # 3.1: when coercing, a value whose class matches no listed type is tried
