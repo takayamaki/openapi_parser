@@ -5,6 +5,7 @@ class OpenAPIParser::SchemaValidator
 
     EMPTY_HASH = {}.freeze
     EMPTY_ARRAY = [].freeze
+    DISCRIMINATOR = 'discriminator'.freeze
 
     # @param [Hash] value
     # @param [OpenAPIParser::Schemas::Schema] schema
@@ -15,7 +16,8 @@ class OpenAPIParser::SchemaValidator
 
       additional_properties = schema.additional_properties
 
-      remaining_keys = value.keys
+      # The keys left over are only collected when they are not allowed.
+      remaining_keys = value.keys if !parent_all_of && !additional_properties
 
       if schema.discriminator && schema.root.use_legacy_all_of_discriminator? && !parent_discriminator_schemas.include?(schema)
         return validate_discriminator_schema(
@@ -24,7 +26,7 @@ class OpenAPIParser::SchemaValidator
           parent_discriminator_schemas: parent_discriminator_schemas + [schema]
         )
       else
-        remaining_keys.delete('discriminator')
+        remaining_keys&.delete(DISCRIMINATOR)
       end
 
       property_names_error = check_property_names(value, schema)
@@ -34,9 +36,9 @@ class OpenAPIParser::SchemaValidator
       err = validate_properties(value, schema, remaining_keys, coerced_values, parent_all_of)
       return [nil, err] if err
 
-      remaining_keys.delete(discriminator_property_name) if discriminator_property_name
+      remaining_keys&.delete(discriminator_property_name) if discriminator_property_name
 
-      if !remaining_keys.empty? && !parent_all_of && !additional_properties
+      if remaining_keys && !remaining_keys.empty?
         # If object is nested in all of, the validation is already done in allOf validator. Or if
         # additionalProperties are defined, we will validate using that
         return [nil, OpenAPIParser::NotExistPropertyDefinition.new(remaining_keys, schema.object_reference)]
@@ -65,7 +67,7 @@ class OpenAPIParser::SchemaValidator
     ADDITIONAL_PROPERTIES = 'additionalProperties'.freeze
 
     # Check each property value with the schemas for its name, and remove
-    # the names that a schema covers from remaining_keys.
+    # the names that a schema covers from remaining_keys, when it is given.
     # The values are other values, so recording for unevaluatedProperties
     # stops while they are checked. The names they cover are recorded instead.
     # @param [Hash, nil] coerced_values gets the coerced values when coerce_value is on
@@ -81,12 +83,12 @@ class OpenAPIParser::SchemaValidator
       value.each do |name, v|
         property_schemas = property_schemas(name, properties, pattern_properties)
         coerced, err = if property_schemas
-                         remaining_keys.delete(name)
+                         remaining_keys&.delete(name)
                          record&.add_property(name)
                          validate_property(v, property_schemas)
                        # TODO: better handling for parent_all_of with additional_properties
                        elsif !parent_all_of && additional_properties.is_a?(OpenAPIParser::Schemas::Schema)
-                         remaining_keys.delete(name)
+                         remaining_keys&.delete(name)
                          record&.add_property(name)
                          validatable.validate_schema(v, additional_properties)
                        else
