@@ -10,8 +10,7 @@ class OpenAPIParser::SchemaValidator
 
       return OpenAPIParser::ValidateError.build_error_result(value, schema) unless value.kind_of?(TrueClass) || value.kind_of?(FalseClass)
 
-      value, err = check_enum_include(value, schema)
-      return [nil, err] if err
+      return check_enum_include(value, schema) if schema.enum
 
       [value, nil]
     end
