@@ -86,9 +86,9 @@ class OpenAPIParser::SchemaValidator
       property_names = schema.property_names
       return unless property_names
 
-      validator = OpenAPIParser::SchemaValidator.new(nil, property_names, OpenAPIParser::SchemaValidator::Options.new)
+      @property_names_validator ||= OpenAPIParser::SchemaValidator.new(nil, property_names, OpenAPIParser::SchemaValidator::Options.new)
       value.each_key do |name|
-        _, err = validator.validate_schema(name, property_names)
+        _, err = @property_names_validator.validate_schema(name, property_names)
         return err if err
       end
       nil
