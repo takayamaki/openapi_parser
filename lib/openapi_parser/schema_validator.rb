@@ -224,8 +224,7 @@ class OpenAPIParser::SchemaValidator
       target = schema.ref_target
       return validate_schema(value, schema.ref_siblings, **keyword_args) unless target.is_a?(OpenAPIParser::Schemas::Schema)
 
-      schemas = [target, schema.ref_siblings].partition(&:type).flatten
-      validate_schemas_in_order(value, schemas, **keyword_args)
+      validate_schemas_in_order(value, schema.ref_schemas_in_order, **keyword_args)
     end
 
     # @return [Array<OpenAPIParser::SchemaValidator::Base>]
