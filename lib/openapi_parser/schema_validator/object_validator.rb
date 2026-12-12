@@ -66,8 +66,10 @@ class OpenAPIParser::SchemaValidator
 
       value.merge!(coerced_values) if coerced_values
 
-      value, err = check_enum_include(value, schema)
-      return [nil, err] if err
+      if schema.enum
+        value, err = check_enum_include(value, schema)
+        return [nil, err] if err
+      end
 
       dependent_schemas_error = check_dependent_schemas(value, schema)
       return [nil, dependent_schemas_error] if dependent_schemas_error
