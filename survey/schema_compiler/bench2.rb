@@ -10,43 +10,6 @@ require_relative "docs"
 
 OPTS = OpenAPIParser::SchemaValidator::Options.new
 
-# D: the keywords added in this round (patternProperties, propertyNames, if/then/else,
-# dependentSchemas, contains/maxContains, $ref with a sibling).
-def doc_d
-  schemas = {
-    "Item" => { "type" => "object", "required" => %w[sku qty], "properties" => {
-      "sku" => { "type" => "string" }, "qty" => { "type" => "integer", "minimum" => 1 }, "gift" => { "type" => "boolean" } } },
-    "Order" => {
-      "type" => "object", "required" => %w[id kind items],
-      "properties" => {
-        "id" => { "type" => "string", "pattern" => "^ord-[0-9]+$" },
-        "kind" => { "enum" => %w[retail wholesale] },
-        "tax_id" => { "type" => "string" },
-        "discount" => { "type" => "number", "maximum" => 50 },
-        "coupon" => { "type" => "string" },
-        "items" => { "type" => "array", "minItems" => 1, "items" => { "$ref" => "#/components/schemas/Item", "maxProperties" => 3 },
-                     "contains" => { "required" => ["gift"], "properties" => { "gift" => { "const" => true } } },
-                     "minContains" => 0, "maxContains" => 2 } },
-      "patternProperties" => { "^x-" => { "type" => "string" } },
-      "propertyNames" => { "maxLength" => 20 },
-      "dependentSchemas" => { "discount" => { "required" => ["coupon"] } },
-      "if" => { "properties" => { "kind" => { "const" => "wholesale" } } },
-      "then" => { "required" => ["tax_id"] }
-    },
-    "Orders" => { "type" => "array", "items" => { "$ref" => "#/components/schemas/Order" } }
-  }
-  doc = { "openapi" => "3.1.0", "info" => { "title" => "t", "version" => "1" }, "paths" => {}, "components" => { "schemas" => schemas } }
-  s = OpenAPIParser.parse(doc, strict_reference_validation: false).components.schemas["Orders"]
-  v = Array.new(200) do |i|
-    order = { "id" => "ord-#{i}", "kind" => (i % 3).zero? ? "wholesale" : "retail",
-              "items" => [{ "sku" => "a", "qty" => 1 }, { "sku" => "b", "qty" => 2, "gift" => true }, { "sku" => "c", "qty" => 3, "gift" => false }],
-              "x-note" => "n#{i}" }
-    order["tax_id"] = "T#{i}" if order["kind"] == "wholesale"
-    order.merge!("discount" => 10, "coupon" => "C#{i}") if i.even?
-    order
-  end
-  [s, v]
-end
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
