@@ -26,7 +26,7 @@ class OpenAPIParser::SchemaValidator
   # @param [Object] value
   # @param [OpenAPIParser::Schemas::Schema] schema
   module Validatable
-    def validate_schema(value, schema, **keyword_args)
+    def validate_schema(value, schema, keyword_args = NO_KEYWORDS)
       raise 'implement'
     end
 
@@ -45,6 +45,8 @@ class OpenAPIParser::SchemaValidator
   # number so that an Integer is checked as an integer.
   VALUE_TYPES = %w[object array string integer number boolean].freeze
   CONST_KEY = 'const'.freeze
+  # The keywords given to validate_schema when there are none.
+  NO_KEYWORDS = {}.freeze
   # Marks the step that checks the keywords next to the composition keywords.
   SIBLING_KEYWORDS = :sibling_keywords
   STRING_TYPE = 'string'.freeze
@@ -99,7 +101,7 @@ class OpenAPIParser::SchemaValidator
   # validate value eby schema
   # @param [Object] value
   # @param [OpenAPIParser::Schemas::Schema] schema
-  def validate_schema(value, schema, **keyword_args)
+  def validate_schema(value, schema, keyword_args = NO_KEYWORDS)
     return [value, nil] unless schema
 
     # Keywords check JSON values, so a DateTime from an earlier check of the
@@ -110,12 +112,12 @@ class OpenAPIParser::SchemaValidator
     end
 
     if schema.is_a?(OpenAPIParser::Schemas::SchemaWithRef)
-      return validate_unevaluated_owner(value, schema, **keyword_args) if unevaluated_owner?(schema.ref_siblings) && !entering_owner?(schema)
+      return validate_unevaluated_owner(value, schema, keyword_args) if unevaluated_owner?(schema.ref_siblings) && !entering_owner?(schema)
 
-      return validate_schema_with_ref(value, schema, **keyword_args)
+      return validate_schema_with_ref(value, schema, keyword_args)
     end
     # 3.1: a schema with unevaluatedProperties or unevaluatedItems
-    return validate_unevaluated_owner(value, schema, **keyword_args) if unevaluated_owner?(schema) && !entering_owner?(schema)
+    return validate_unevaluated_owner(value, schema, keyword_args) if unevaluated_owner?(schema) && !entering_owner?(schema)
 
     if schema.respond_to?(:raw_schema)
       raw_schema = schema.raw_schema
@@ -138,9 +140,9 @@ class OpenAPIParser::SchemaValidator
       return [nil, OpenAPIParser::NotSchemaMatched.new(value, schema.not.object_reference)] unless not_error
     end
 
-    return validate_composition(value, schema, **keyword_args) if composition?(schema)
+    return validate_composition(value, schema, keyword_args) if composition?(schema)
 
-    validate_without_composition(value, schema, **keyword_args)
+    validate_without_composition(value, schema, keyword_args)
   end
 
   # 3.1: the property names and item offsets evaluated for the value being
@@ -217,7 +219,7 @@ class OpenAPIParser::SchemaValidator
   # @param [Object] value
   # @param [Array<OpenAPIParser::Schemas::Schema>] schemas
   # @return [Array] coerced value and error
-  def validate_schemas_in_order(value, schemas, **keyword_args)
+  def validate_schemas_in_order(value, schemas, keyword_args = NO_KEYWORDS)
     each_in_order(value, schemas) { |input, s| validate_schema(input, s, **keyword_args) }
   end
 
@@ -299,21 +301,21 @@ class OpenAPIParser::SchemaValidator
     # `$ref` and the keywords next to it both apply. The one with `type` goes first,
     # so that the other sees the coerced value.
     # @return [Array] coerced value and error
-    def validate_schema_with_ref(value, schema, **keyword_args)
+    def validate_schema_with_ref(value, schema, keyword_args)
       target = schema.ref_target
       siblings = schema.ref_siblings
       # unevaluatedProperties and unevaluatedItems next to `$ref` are checked
       # for the whole schema, so that they see what `$ref` evaluated.
-      return validate_ref_siblings(value, siblings, **keyword_args) unless target.is_a?(OpenAPIParser::Schemas::Schema)
+      return validate_ref_siblings(value, siblings, keyword_args) unless target.is_a?(OpenAPIParser::Schemas::Schema)
 
       schemas = siblings.type && !target.type ? [siblings, target] : [target, siblings]
       each_in_order(value, schemas) do |input, s|
-        s.equal?(siblings) ? validate_ref_siblings(input, s, **keyword_args) : validate_schema(input, s, **keyword_args)
+        s.equal?(siblings) ? validate_ref_siblings(input, s, keyword_args) : validate_schema(input, s, **keyword_args)
       end
     end
 
     # @return [Array] coerced value and error
-    def validate_ref_siblings(value, siblings, **keyword_args)
+    def validate_ref_siblings(value, siblings, keyword_args)
       @entering_owner = siblings if unevaluated_owner?(siblings)
       validate_schema(value, siblings, **keyword_args)
     end
@@ -336,7 +338,7 @@ class OpenAPIParser::SchemaValidator
     # the properties and items that they did not evaluate. When it passes,
     # the owner has evaluated them all, for an owner outside it for the same value.
     # @return [Array] coerced value and error
-    def validate_unevaluated_owner(value, schema, **keyword_args)
+    def validate_unevaluated_owner(value, schema, keyword_args)
       outer = @unevaluated_record
       record = Unevaluated::Evaluated.new
       @unevaluated_record = record
@@ -406,7 +408,7 @@ class OpenAPIParser::SchemaValidator
     # keywords and the keywords next to them are all checked.
     # `type` goes first, so that the other steps see the coerced value.
     # @return [Array] coerced value and error
-    def validate_composition(value, schema, **keyword_args)
+    def validate_composition(value, schema, keyword_args)
       # Skip discriminator dispatch when checking sibling keywords.
       sibling_args = if schema.discriminator
                        keyword_args.merge(parent_discriminator_schemas: (keyword_args[:parent_discriminator_schemas] || []) + [schema])
@@ -418,7 +420,7 @@ class OpenAPIParser::SchemaValidator
 
       each_in_order(value, steps) do |input, step|
         if step.equal?(SIBLING_KEYWORDS)
-          validate_without_composition(input, schema, **sibling_args)
+          validate_without_composition(input, schema, sibling_args)
         else
           step.coerce_and_validate(input, schema, **keyword_args)
         end
@@ -426,8 +428,8 @@ class OpenAPIParser::SchemaValidator
     end
 
     # @return [Array] coerced value and error
-    def validate_without_composition(value, schema, **keyword_args)
-      return coerce_into_type_array(value, schema, **keyword_args) if coerce_into_type_array?(value, schema)
+    def validate_without_composition(value, schema, keyword_args)
+      return coerce_into_type_array(value, schema, keyword_args) if coerce_into_type_array?(value, schema)
 
       if (v = validator(value, schema))
         if keyword_args.empty?
@@ -517,7 +519,7 @@ class OpenAPIParser::SchemaValidator
 
     # 3.1: returns the first listed type that coerces, or the first type's error.
     # @return [Array] coerced value and error
-    def coerce_into_type_array(value, schema, **keyword_args)
+    def coerce_into_type_array(value, schema, keyword_args)
       first_error = nil
       (schema.type - ['null']).each do |type|
         v = validator_for_type(type)
