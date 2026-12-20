@@ -5,7 +5,7 @@ class OpenAPIParser::SchemaValidator
   class IfThenElseValidator < Base
     # @param [Object] value
     # @param [OpenAPIParser::Schemas::Schema] schema
-    def coerce_and_validate(value, schema, **_keyword_args)
+    def coerce_and_validate(value, schema, _keyword_args = NO_KEYWORDS)
       return [value, nil] unless schema.if_schema
 
       if_value, if_error = validatable.validate_trial(value, schema.if_schema)

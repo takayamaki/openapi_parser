@@ -6,7 +6,7 @@ class OpenAPIParser::SchemaValidator
 
     # @param [Object] value
     # @param [OpenAPIParser::Schemas::Schema] schema
-    def coerce_and_validate(value, schema, **_keyword_args)
+    def coerce_and_validate(value, schema, _keyword_args = NO_KEYWORDS)
       return [value, nil] if legacy_nullable?(schema)
       # 3.1: `type: "null"` makes nil the only valid value for the schema.
       return [value, nil] if schema.type == NULL_TYPE
