@@ -16,6 +16,7 @@
 * collect the keys left over in an object only when they are not allowed, and make the `propertyNames` validator once for each object validator. Validation allocates 4–9% fewer objects in the benchmarks for this change. The results do not change
 * check for the composition keywords, such as `allOf`, `anyOf` and `oneOf`, without building a list, and run their steps without a lambda for each step. Validation allocates 13–24% fewer objects in the benchmarks for this change. The results do not change
 * decide the order of the `allOf` members, and of `$ref` and the keywords next to it, once for each schema. Validation allocates up to 11% fewer objects in the benchmarks for this change, for documents that use them. The results do not change
+* take the keywords of `SchemaValidator#validate_schema`, `SchemaValidator#validate_schemas_in_order` and the `coerce_and_validate` method of the validators as an optional Hash instead of keyword arguments, so that a call without keywords does not allocate a Hash. Calls that pass keywords still work. `ObjectValidator` keeps its keyword arguments. Validation allocates 32–58% fewer objects in the benchmarks for this change. The results do not change
 
 ## 2.8.0 (2026-11-16)
 * match an exact `additionalOperations` key before a standard method in 3.2 documents, so a `Get` request finds `additionalOperations.Get` rather than `get` ([OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0.html#path-item-object), [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1))
