@@ -22,6 +22,7 @@
 * coerce the values that an `additionalProperties` schema in an `allOf` member checks, when `coerce_value` is on. They were returned as they were, so `"3"` may now be returned as `3`
 * reject an undefined property named `discriminator` with `additionalProperties: false`, as any other name. It was always allowed before, except with `allOf` when every member had `additionalProperties: false`
 * check an object with many properties faster when it has an `additionalProperties` schema. The time grew with the square of the number of properties
+* skip the checks for keywords that a schema does not have, such as `enum`, `multipleOf` and the array keywords, and run only the check for the `format` of a string. Validation allocates 14–26% fewer objects in the benchmarks for this change. The results do not change
 
 ## 2.8.0 (2026-11-16)
 * match an exact `additionalOperations` key before a standard method in 3.2 documents, so a `Get` request finds `additionalOperations.Get` rather than `get` ([OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0.html#path-item-object), [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1))
