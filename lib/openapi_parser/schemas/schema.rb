@@ -178,6 +178,17 @@ module OpenAPIParser::Schemas
       @additional_properties.nil? ? true : @additional_properties
     end
 
+    # @return [Regexp, nil] `pattern`, compiled when it is first used
+    def pattern_regexp
+      return @pattern_regexp if @pattern_regexp
+      return unless pattern
+
+      regexp = /#{pattern}/
+      # An application can freeze the document, for example to share it between Ractors.
+      @pattern_regexp = regexp unless frozen?
+      regexp
+    end
+
     # 3.1: a boolean schema (`true` / `false`) has no keywords to load.
     def load_data
       return super if raw_schema.is_a?(::Hash)

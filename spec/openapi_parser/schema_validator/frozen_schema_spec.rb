@@ -28,6 +28,12 @@ RSpec.describe 'validation with frozen schemas' do
     expect(OpenAPIParser::SchemaValidator.validate('3', target, options)).to eq 3
   end
 
+  it 'checks the pattern of a string' do
+    target = schema({ 'type' => 'string', 'pattern' => '^a' })
+    expect(OpenAPIParser::SchemaValidator.validate('ab', target, options)).to eq 'ab'
+    expect { OpenAPIParser::SchemaValidator.validate('b', target, options) }.to raise_error(OpenAPIParser::InvalidPattern)
+  end
+
   it 'checks the schema with type first for $ref and the keywords next to it' do
     target = schema(reference.merge('enum' => [3]))
     expect(OpenAPIParser::SchemaValidator.validate('3', target, options)).to eq 3

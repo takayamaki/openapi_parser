@@ -72,7 +72,9 @@ class OpenAPIParser::SchemaValidator
       def pattern_validate(value, schema)
         # pattern support string only so put this
         return [value, nil] unless schema.pattern
-        return [value, nil] if regexp(schema.pattern).match?(value)
+        # A frozen schema cannot keep the regexp, so this validator keeps it.
+        regexp = schema.frozen? ? regexp(schema.pattern) : schema.pattern_regexp
+        return [value, nil] if regexp.match?(value)
 
         [nil, OpenAPIParser::InvalidPattern.new(value, schema.pattern, schema.object_reference, schema.example)]
       end
