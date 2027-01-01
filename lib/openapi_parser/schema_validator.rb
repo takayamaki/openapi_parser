@@ -50,6 +50,10 @@ class OpenAPIParser::SchemaValidator
   # Marks the step that checks the keywords next to the composition keywords.
   SIBLING_KEYWORDS = :sibling_keywords
   STRING_TYPE = 'string'.freeze
+  # The composition keywords and the keywords that ObjectValidator does not use.
+  KEYWORDS_WITHOUT_OBJECT_CHECK = %w[
+    allOf anyOf oneOf if then else discriminator title description nullable
+  ].to_h { |keyword| [keyword, true] }.freeze
 
   class << self
     # validate schema data
@@ -395,6 +399,13 @@ class OpenAPIParser::SchemaValidator
       schema.any_of || schema.all_of || schema.one_of || schema.if_schema ? true : false
     end
 
+    # @return [Boolean] whether the keywords next to the composition keywords
+    #   check nothing in an object. false when there is an unknown keyword.
+    def only_composition?(schema)
+      schema.raw_schema.each_key { |keyword| return false unless KEYWORDS_WITHOUT_OBJECT_CHECK.key?(keyword) }
+      true
+    end
+
     # @return [Array<OpenAPIParser::SchemaValidator::Base>]
     def composition_validators(schema)
       validators = []
@@ -410,13 +421,18 @@ class OpenAPIParser::SchemaValidator
     # `type` goes first, so that the other steps see the coerced value.
     # @return [Array] coerced value and error
     def validate_composition(value, schema, keyword_args)
+      validators = composition_validators(schema)
+      # For an object there is nothing else to check.
+      if value.is_a?(Hash) && only_composition?(schema)
+        return each_in_order(value, validators) { |input, v| v.coerce_and_validate(input, schema, **keyword_args) }
+      end
+
       # Skip discriminator dispatch when checking sibling keywords.
       sibling_args = if schema.discriminator
                        keyword_args.merge(parent_discriminator_schemas: (keyword_args[:parent_discriminator_schemas] || []) + [schema])
                      else
                        keyword_args
                      end
-      validators = composition_validators(schema)
       steps = schema.type ? [SIBLING_KEYWORDS, *validators] : [*validators, SIBLING_KEYWORDS]
 
       each_in_order(value, steps) do |input, step|

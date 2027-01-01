@@ -6,6 +6,7 @@ module OpenAPIParser
     CONST_KEY: String
     NO_KEYWORDS: Hash[Symbol, untyped]
     SIBLING_KEYWORDS: Symbol
+    KEYWORDS_WITHOUT_OBJECT_CHECK: Hash[String, bool]
     @value: Hash[bot, bot]
     @schema: OpenAPIParser::Schemas::Schema
     @coerce_value: bool | nil
