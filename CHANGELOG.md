@@ -22,9 +22,11 @@
 * coerce the values that an `additionalProperties` schema in an `allOf` member checks, when `coerce_value` is on. They were returned as they were, so `"3"` may now be returned as `3`
 * reject an undefined property named `discriminator` with `additionalProperties: false`, as any other name. It was always allowed before, except with `allOf` when every member had `additionalProperties: false`
 * check an object with many properties faster when it has an `additionalProperties` schema. The time grew with the square of the number of properties
-* skip the checks for keywords that a schema does not have, such as `enum`, `multipleOf` and the array keywords, and run only the check for the `format` of a string. Validation allocates 14–26% fewer objects in the benchmarks for this change. The results do not change
-* collect the keys left over in an object only when they are not allowed, and make the `propertyNames` validator once for each object validator. Validation allocates 4–9% fewer objects in the benchmarks for this change. The results do not change
-* check for the composition keywords, such as `allOf`, `anyOf` and `oneOf`, without building a list, and run their steps without a lambda for each step. Validation allocates 13–24% fewer objects in the benchmarks for this change. The results do not change
+* skip the checks for keywords that a schema does not have, such as `enum`, `multipleOf` and the array keywords, and run only the check for the `format` of a string. The results do not change
+* check for the composition keywords, such as `allOf`, `anyOf` and `oneOf`, without building a list, and run their steps without a lambda for each step. The results do not change
+* order the `allOf` members, and `$ref` and the keywords next to it, without making an Array when they already have the right order. The results do not change
+* take the keywords of `SchemaValidator#validate_schema`, `SchemaValidator#validate_schemas_in_order` and the `coerce_and_validate` method of the validators as an optional Hash instead of keyword arguments, so that a call without keywords does not allocate a Hash. Calls that pass keywords and methods that override them with `**keyword_args` still work. `Base` and `ObjectValidator` keep their keyword arguments. The results do not change
+* compile the `pattern` of a string schema once for each schema, decide the OpenAPI version for `discriminator` when the document is loaded, and skip the check of an object when its schema only has composition keywords. The results do not change
 
 ## 2.8.0 (2026-11-16)
 * match an exact `additionalOperations` key before a standard method in 3.2 documents, so a `Get` request finds `additionalOperations.Get` rather than `get` ([OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0.html#path-item-object), [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1))
