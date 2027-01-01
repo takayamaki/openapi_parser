@@ -7,24 +7,24 @@ class OpenAPIParser::SchemaValidator
       include_properties_num = schema.minProperties || schema.maxProperties
       return [value, nil] unless include_properties_num
 
-      validate(value, schema)
-      [value, nil]
-    rescue OpenAPIParser::OpenAPIError => e
-      return [nil, e]
+      error = properties_number_error(value, schema)
+      error ? [nil, error] : [value, nil]
     end
 
     private
 
-      def validate(value, schema)
+      # @return [OpenAPIParser::OpenAPIError, nil]
+      def properties_number_error(value, schema)
         reference = schema.object_reference
 
         if schema.minProperties && (value.size < schema.minProperties)
-          raise OpenAPIParser::LessThanMinProperties.new(value, reference)
+          return OpenAPIParser::LessThanMinProperties.new(value, reference)
         end
 
         if schema.maxProperties && (value.size > schema.maxProperties)
-          raise OpenAPIParser::MoreThanMaxProperties.new(value, reference)
+          return OpenAPIParser::MoreThanMaxProperties.new(value, reference)
         end
+        nil
       end
   end
 end
