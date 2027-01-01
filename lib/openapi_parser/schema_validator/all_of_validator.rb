@@ -11,16 +11,30 @@ class OpenAPIParser::SchemaValidator
 
       # if any schema return error, it's not a valid all_of
       # Members with `type` go first, so that the other members see the coerced value.
-      typed_members, untyped_members = schema.all_of.partition(&:type)
       validatable.validate_schemas_in_order(
         value,
-        typed_members + untyped_members,
+        typed_first(schema.all_of),
         all_of_scope: scope(value, schema, **keyword_args),
         parent_discriminator_schemas: keyword_args[:parent_discriminator_schemas] || []
       )
     end
 
     private
+
+      # Most allOf already have this order, and then no Array is made.
+      # @param [Array<OpenAPIParser::Schemas::Schema>] members
+      # @return [Array<OpenAPIParser::Schemas::Schema>] the members with `type`, then the others
+      def typed_first(members)
+        untyped_seen = false
+        members.each do |member|
+          if !member.type
+            untyped_seen = true
+          elsif untyped_seen
+            return members.partition(&:type).flatten
+          end
+        end
+        members
+      end
 
       # The outermost allOf makes the scope, and the allOf inside it share it.
       # A oneOf member does not get it, since it must match or fail by itself.
