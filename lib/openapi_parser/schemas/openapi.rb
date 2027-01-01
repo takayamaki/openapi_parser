@@ -12,6 +12,7 @@ module OpenAPIParser::Schemas
       @referrer = referrer
       super('#', nil, self, raw_schema)
       @use_3_1_features = use_3_1_features?
+      @use_legacy_all_of_discriminator = use_legacy_all_of_discriminator?
       @find_object_cache = {}
       @path_item_finder = OpenAPIParser::PathItemFinder.new(paths) if paths # invalid definition
       @uri = uri
@@ -39,6 +40,8 @@ module OpenAPIParser::Schemas
 
     # OpenAPI 3.0.4 clarified that validation must not follow a discriminator to an allOf child.
     def use_legacy_all_of_discriminator?
+      return @use_legacy_all_of_discriminator unless @use_legacy_all_of_discriminator.nil?
+
       version = openapi_version
       return version < Gem::Version.new('3.0.4') if version
       return @referrer.use_legacy_all_of_discriminator? if openapi.nil? && @referrer
