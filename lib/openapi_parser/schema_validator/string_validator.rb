@@ -97,7 +97,7 @@ class OpenAPIParser::SchemaValidator
       def validate_uuid_format(value, schema)
         return [value, nil] unless schema.format == UUID
 
-        return [value, nil] if value.match(/^[0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}$/)
+        return [value, nil] if value.match?(/^[0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}$/)
 
         return [nil, OpenAPIParser::InvalidUUIDFormat.new(value, schema.object_reference)]
       end
@@ -109,7 +109,7 @@ class OpenAPIParser::SchemaValidator
 
         return [value, nil] unless schema.format == DATE
 
-        return [nil, OpenAPIParser::InvalidDateFormat.new(value, schema.object_reference)] unless value =~ /^\d{4}-\d{2}-\d{2}$/
+        return [nil, OpenAPIParser::InvalidDateFormat.new(value, schema.object_reference)] unless value.match?(/^\d{4}-\d{2}-\d{2}$/)
 
         begin
           if @date_coerce_class.nil?

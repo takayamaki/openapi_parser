@@ -86,16 +86,15 @@ class OpenAPIParser::SchemaValidator
 
       value.each do |name, v|
         property_schemas = property_schemas(name, properties, pattern_properties)
-        coerced, err = if property_schemas
-                         record&.add_property(name)
-                         validate_property(v, property_schemas)
-                       elsif additional_properties.is_a?(OpenAPIParser::Schemas::Schema) && !all_of_scope&.defines?(name)
-                         validatable.validate_schema(v, additional_properties)
-                       else
-                         remaining_keys << name if remaining_keys
-                         [v, nil]
-                       end
-
+        if property_schemas
+          record&.add_property(name)
+          coerced, err = validate_property(v, property_schemas)
+        elsif additional_properties.is_a?(OpenAPIParser::Schemas::Schema) && !all_of_scope&.defines?(name)
+          coerced, err = validatable.validate_schema(v, additional_properties)
+        else
+          remaining_keys << name if remaining_keys
+          coerced = v
+        end
         return err if err
 
         coerced_values[name] = coerced if coerced_values
@@ -130,16 +129,13 @@ class OpenAPIParser::SchemaValidator
       property_schema = properties[name]
       return property_schema if pattern_properties.nil? || pattern_properties.empty?
 
-      schemas = [property_schema, *matching_pattern_schemas(name, pattern_properties)].compact
+      schemas = [property_schema]
+      pattern_properties.each do |pattern, schema|
+        # Same regular expression handling as the pattern keyword (StringValidator#pattern_validate)
+        schemas << schema if name =~ regexp(pattern)
+      end
+      schemas.compact!
       schemas.empty? ? nil : schemas
-    end
-
-    # @param [String] name
-    # @param [Hash{String => OpenAPIParser::Schemas::Schema}] pattern_properties
-    # @return [Array<OpenAPIParser::Schemas::Schema>] the schemas whose pattern matches the name
-    def matching_pattern_schemas(name, pattern_properties)
-      # Same regular expression handling as the pattern keyword (StringValidator#pattern_validate)
-      pattern_properties.select { |pattern, _| name =~ regexp(pattern) }.values
     end
 
     # Check the value against each schema in turn, passing on the coerced value.

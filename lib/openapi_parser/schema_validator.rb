@@ -242,9 +242,9 @@ class OpenAPIParser::SchemaValidator
   def validate_trial(value, schema, keep: true)
     outer = @unevaluated_record
     @unevaluated_record = Unevaluated::Evaluated.new if outer
-    coerced, err = @coerce_value ? validate_schema(copy_containers(value), schema) : validate_schema(value, schema)
-    outer.merge!(@unevaluated_record) if outer && keep && err.nil?
-    [coerced, err]
+    result = @coerce_value ? validate_schema(copy_containers(value), schema) : validate_schema(value, schema)
+    outer.merge!(@unevaluated_record) if outer && keep && result[1].nil?
+    result
   ensure
     @unevaluated_record = outer
   end
@@ -464,11 +464,6 @@ class OpenAPIParser::SchemaValidator
     def validator(value, schema)
       return nil_validator if value.nil?
 
-      # 3.1: `format: binary` with `string` in an array-form `type` accepts a
-      # non-String object such as an uploaded file, the same way as a single
-      # `type: string`. The string validator skips the check for `binary`.
-      return string_validator if binary_string_in_type_array?(value, schema)
-
       # 3.1: pick the type from an Array whose primitive class matches the
       # value, then dispatch as if it were a single-type schema. If nothing
       # matches we still pick a candidate so the relevant validator emits
@@ -476,6 +471,11 @@ class OpenAPIParser::SchemaValidator
       # fallback.
       effective_type = schema.type
       if effective_type.is_a?(Array)
+        # 3.1: `format: binary` with `string` in an array-form `type` accepts a
+        # non-String object such as an uploaded file, the same way as a single
+        # `type: string`. The string validator skips the check for `binary`.
+        return string_validator if binary_string_in_type_array?(value, schema)
+
         matched = pick_type(value, effective_type, schema)
         return type_mismatch_validator if matched.nil?
 
@@ -519,7 +519,7 @@ class OpenAPIParser::SchemaValidator
     def binary_string_in_type_array?(value, schema)
       return false if value.is_a?(String)
 
-      schema.format == StringValidator::BINARY && schema.type.is_a?(Array) && schema.type.include?(STRING_TYPE)
+      schema.format == StringValidator::BINARY && schema.type.include?(STRING_TYPE)
     end
 
     # 3.1: when coercing, a value whose class matches no listed type is tried
