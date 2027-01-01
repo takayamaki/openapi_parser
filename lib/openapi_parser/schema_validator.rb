@@ -119,23 +119,24 @@ class OpenAPIParser::SchemaValidator
     # 3.1: a schema with unevaluatedProperties or unevaluatedItems
     return validate_unevaluated_owner(value, schema, keyword_args) if unevaluated_owner?(schema) && !entering_owner?(schema)
 
-    if schema.respond_to?(:raw_schema)
-      raw_schema = schema.raw_schema
-      # 3.1: a boolean schema accepts (`true`) or rejects (`false`) any value,
-      # including null.
-      return [value, nil] if raw_schema == true
-      return [nil, OpenAPIParser::FalseSchemaError.new(schema.object_reference)] if raw_schema == false
-
+    raw_schema = schema.raw_schema
+    if raw_schema.is_a?(Hash)
       # 3.1: `const` pins the value to exactly that constant. Checked before
       # type dispatch so it applies uniformly across primitives. Detection
       # uses raw_schema so an intentional `const: null` is honored.
-      if raw_schema.is_a?(Hash) && raw_schema.key?(CONST_KEY) && json_form(value) != schema.const
+      if raw_schema.key?(CONST_KEY) && json_form(value) != schema.const
         return [nil, OpenAPIParser::ValidateError.new(value, "const #{schema.const.inspect}", schema.object_reference)]
       end
+    elsif raw_schema == true
+      # 3.1: a boolean schema accepts (`true`) or rejects (`false`) any value,
+      # including null.
+      return [value, nil]
+    elsif raw_schema == false
+      return [nil, OpenAPIParser::FalseSchemaError.new(schema.object_reference)]
     end
 
     # `not` rejects a value that is valid against its schema.
-    if schema.respond_to?(:not) && schema.not.is_a?(OpenAPIParser::Schemas::Schema)
+    if schema.not.is_a?(OpenAPIParser::Schemas::Schema)
       _, not_error = validate_trial(value, schema.not, keep: false)
       return [nil, OpenAPIParser::NotSchemaMatched.new(value, schema.not.object_reference)] unless not_error
     end
